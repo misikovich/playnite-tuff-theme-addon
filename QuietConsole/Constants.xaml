@@ -1,0 +1,97 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    mc:Ignorable="d">
+
+    <Color x:Key="BlackColor">#FF04060C</Color>
+    <Color x:Key="WhiteColor">#FFFFFFFF</Color>
+    <Color x:Key="GlyphColor">#FFFFFFFF</Color>
+    <Color x:Key="GlyphLightColor">#FFE6ECF5</Color>
+    <Color x:Key="SelectionLightColor">#CCFFFFFF</Color>
+    <Color x:Key="OverlayColor">#A6060709</Color>
+
+    <Color x:Key="ControlBackgroundColor">#1AFFFFFF</Color>
+    <Color x:Key="ControlBackgroundColorDark">#E604060C</Color>
+
+    <Color x:Key="TextColor">#FFF2F4F8</Color>
+    <Color x:Key="TextColorDark">#8CF2F4F8</Color>
+
+    <SolidColorBrush x:Key="TextBrush" Color="{DynamicResource TextColor}" />
+    <SolidColorBrush x:Key="TextBrushDark" Color="{DynamicResource TextColorDark}" />
+    <SolidColorBrush x:Key="GlyphBrush" Color="{DynamicResource GlyphColor}" />
+    <SolidColorBrush x:Key="GlyphLightBrush" Color="{DynamicResource GlyphLightColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="{DynamicResource ControlBackgroundColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundDarkBrush" Color="{DynamicResource ControlBackgroundColorDark}" />
+    <SolidColorBrush x:Key="SelectionLightBrush" Color="{DynamicResource SelectionLightColor}" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="{DynamicResource OverlayColor}" />
+    <SolidColorBrush x:Key="CheckBoxCheckMarkBkBrush" Color="#33000000" />
+
+    <sys:String x:Key="QuietMenus">on</sys:String>
+    <sys:Double x:Key="FontSizeSmall">17</sys:Double>
+    <sys:Double x:Key="FontSize">21</sys:Double>
+    <sys:Double x:Key="FilterPanelWidth">360</sys:Double>
+    <GridLength x:Key="ProgressWindowWidth">640</GridLength>
+
+    <FontFamily x:Key="QuietFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+
+    <Style x:Key="TextBlockBaseStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize}" />
+        <Setter Property="FontFamily" Value="{DynamicResource QuietFont}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+
+    <!-- Deep navy-to-black radial gradient matching Quiet Console -->
+    <RadialGradientBrush x:Key="MainBackgourndBrush" GradientOrigin="0.2,0.0" Center="0.2,0.0" RadiusX="1.1" RadiusY="0.9">
+        <RadialGradientBrush.GradientStops>
+            <GradientStop Color="#FF161616" Offset="0.0" />
+            <GradientStop Color="#FF060606" Offset="0.7" />
+        </RadialGradientBrush.GradientStops>
+    </RadialGradientBrush>
+
+    <SolidColorBrush x:Key="TopBarBackgroundBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="BottomBarBackgroundBrush" Color="Transparent" />
+
+    <!-- Menu colours: black, white and greys only. Panels are opaque so they can slide without seams. -->
+    <LinearGradientBrush x:Key="OverlayMenuBackgroundBrush" StartPoint="0.2,0" EndPoint="0.6,1">
+        <GradientStop Color="#FF1C1C1C" Offset="0" />
+        <GradientStop Color="#FF131313" Offset="0.55" />
+        <GradientStop Color="#FF0C0C0C" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="MenuAccentBrush" Color="#FFBDBDBD" />
+    <SolidColorBrush x:Key="MenuLineBrush" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="MenuPillBrush" Color="#FFFFFFFF" />
+
+    <SolidColorBrush x:Key="SelectionBrush" Color="#FFFFFFFF" />
+
+    <!-- Hero vignette gradients matching Quiet Console CSS -->
+    <LinearGradientBrush x:Key="HeroVignetteVerticalBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#73060606" Offset="0.0" />
+        <GradientStop Color="#00060606" Offset="0.30" />
+        <GradientStop Color="#D9060606" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="HeroVignetteHorizontalBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#B3060606" Offset="0.0" />
+        <GradientStop Color="#26060606" Offset="0.55" />
+        <GradientStop Color="#00060606" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="GameDetailsBackgroundBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#1A060606" Offset="0.0" />
+        <GradientStop Color="#33060606" Offset="0.30" />
+        <GradientStop Color="#C7060606" Offset="0.62" />
+        <GradientStop Color="#FF060606" Offset="0.92" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="WarningBrush" Color="#FF979797" />
+
+    <SolidColorBrush x:Key="InkBrush" Color="#FF0D0D0D" />
+    <SolidColorBrush x:Key="GlassBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="GlassFocusBrush" Color="#38FFFFFF" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#8C161616" />
+
+    <!-- Tracked uppercase label: text goes in as a string, each letter becomes an item -->
+    <ItemsPanelTemplate x:Key="TrackedPanel"><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+</ResourceDictionary>

@@ -1,0 +1,70 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:pmrk="clr-namespace:Playnite.FullscreenApp.Markup;assembly=Playnite.FullscreenApp">
+
+    <!-- Shared menu styles. Playnite checks every theme file on its own, so each file carries its copy. -->
+    <Style x:Key="QuietMenuButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Margin" Value="14,1,14,1" />
+        <Setter Property="Padding" Value="16,8,16,9" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border CornerRadius="12" Background="{TemplateBinding Background}" />
+                        <Border x:Name="Hover" CornerRadius="12" Background="{DynamicResource GlassBrush}" Opacity="0" />
+                        <!-- "glide": the extension slides this from the previously focused row -->
+                        <Border x:Name="Pill" Tag="glide" CornerRadius="12" Background="{DynamicResource MenuPillBrush}" Opacity="0" />
+                        <DockPanel Margin="{TemplateBinding Padding}">
+                            <TextBlock x:Name="Label" FontFamily="{DynamicResource QuietFont}" FontSize="{DynamicResource FontSize}"
+                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                <TextBlock.Foreground><SolidColorBrush x:Name="Ink" Color="#FFF4F4F4" /></TextBlock.Foreground>
+                                <ContentPresenter />
+                            </TextBlock>
+                        </DockPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="1" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Pill" Property="Opacity" Value="1" />
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><ColorAnimationUsingKeyFrames Storyboard.TargetName="Ink" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.16" Value="#FF0D0D0D" KeySpline="0.33,1,0.68,1" /></ColorAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><ColorAnimationUsingKeyFrames Storyboard.TargetName="Ink" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.2" Value="#FFF4F4F4" KeySpline="0.33,1,0.68,1" /></ColorAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="QuietSide" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource OverlayMenuBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MenuLineBrush}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+        <Setter Property="Margin" Value="0,0,-100,-160" />
+    </Style>
+    
+    <Style x:Key="HelpMenuBorder" TargetType="Border" BasedOn="{StaticResource QuietSide}"></Style>
+
+    <Style x:Key="HelpMenuButton" TargetType="ButtonEx" BasedOn="{StaticResource QuietMenuButton}"></Style>
+
+    <DataTemplate x:Key="HelpMenuHeaderTemplate">
+        <TextBlock Text="{DynamicResource LOCMenuHelpTitle}" FontFamily="{DynamicResource QuietFont}" FontSize="38" FontWeight="Light" Foreground="White" Margin="30,34,40,20" />
+    </DataTemplate>
+
+    <DataTemplate x:Key="HelpMenuRestartPlayniteButtonTemplate">
+        <TextBlock Text="{DynamicResource LOCCrashRestartPlaynite}" VerticalAlignment="Center" />
+    </DataTemplate>
+
+    <DataTemplate x:Key="HelpMenuSafeModeButtonTemplate">
+        <TextBlock Text="{DynamicResource LOCCrashRestartSafe}" VerticalAlignment="Center" />
+    </DataTemplate>
+
+    <DataTemplate x:Key="HelpMenuFeedbackButtonTemplate">
+        <TextBlock Text="{DynamicResource LOCMenuIssues}" VerticalAlignment="Center" />
+    </DataTemplate>
+</ResourceDictionary>

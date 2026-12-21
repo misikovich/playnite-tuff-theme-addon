@@ -1,0 +1,175 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Style x:Key="QuietLabel" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource QuietFont}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="#A6F2F4F8" />
+        <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+    <Style x:Key="QuietValue" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource QuietFont}" />
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style x:Key="QuietPlayButton" TargetType="ButtonEx">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonEx">
+                    <Grid RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform><ScaleTransform x:Name="Press" /></Grid.RenderTransform>
+                        <Border x:Name="Fill" Background="White" CornerRadius="14" Opacity="0.88">
+                            <Border.Effect><DropShadowEffect ShadowDepth="10" Direction="270" BlurRadius="30" Color="Black" Opacity="0.35" /></Border.Effect>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,24,0">
+                            <Path Data="M0,0 L22,13 L0,26 Z" Fill="{DynamicResource InkBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{DynamicResource QuietFont}"
+                                       FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center" Margin="24,0,0,2" />
+                        </StackPanel>
+                        <Border x:Name="Ring" BorderThickness="4" BorderBrush="White" CornerRadius="22" Margin="-15" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Fill" Property="Opacity" Value="1" />
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.26" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><ThicknessAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Margin"><DiscreteThicknessKeyFrame KeyTime="0:0:0" Value="-15" /><SplineThicknessKeyFrame KeyTime="0:0:0.32" Value="-8" KeySpline="0.16,1,0.3,1" /></ThicknessAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.2" Value="0" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Opacity" Value="1" /></Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX"><SplineDoubleKeyFrame KeyTime="0:0:0.12" Value="0.965" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY"><SplineDoubleKeyFrame KeyTime="0:0:0.12" Value="0.965" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX"><SplineDoubleKeyFrame KeyTime="0:0:0.42" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY"><SplineDoubleKeyFrame KeyTime="0:0:0.42" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="QuietRoundButton" TargetType="ButtonEx">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonEx">
+                    <Grid>
+                        <Ellipse x:Name="Glass" Fill="#2EFFFFFF" />
+                        <TextBlock Text="&#xef3a;" FontFamily="{DynamicResource FontIcoFont}" FontSize="32" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="Ring" BorderThickness="4" BorderBrush="White" CornerRadius="60" Margin="-15" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Glass" Property="Fill" Value="#4DFFFFFF" />
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.26" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><ThicknessAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Margin"><DiscreteThicknessKeyFrame KeyTime="0:0:0" Value="-15" /><SplineThicknessKeyFrame KeyTime="0:0:0.32" Value="-8" KeySpline="0.16,1,0.3,1" /></ThicknessAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.2" Value="0" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Glass" Property="Fill" Value="#4DFFFFFF" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Floats over the same backdrop as the home screen, so opening a game never cuts -->
+    <Style TargetType="{x:Type GameDetails}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type GameDetails}">
+                    <Grid x:Name="PART_ViewHost" Background="Transparent"
+                          KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="625" />
+                            <RowDefinition Height="74" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <ContentControl x:Name="QuietMotion_Logo" Focusable="False" VerticalAlignment="Top" HorizontalAlignment="Center"
+                                        Margin="0,130,0,0" Width="620" Height="190" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                        <TextBlock x:Name="NameFallback" Text="{Binding DisplayName}" FontFamily="{DynamicResource QuietFont}" FontSize="68" FontWeight="Light" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="48,150,48,0" TextTrimming="CharacterEllipsis" />
+
+                        <DockPanel x:Name="Actions" Grid.Row="1" Margin="48,0,48,0" LastChildFill="False">
+                            <DockPanel.RenderTransform><TranslateTransform x:Name="ActionsShift" /></DockPanel.RenderTransform>
+                            <ButtonEx x:Name="PART_ButtonContext" Style="{StaticResource QuietPlayButton}" MinWidth="300" Margin="0,0,28,0" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Margin="0,0,34,0">
+                                    <TextBlock Text="{Binding Source={StaticResource LOCGameLastActivityTitle}, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource QuietLabel}" />
+                                    <TextBlock Text="{Binding LastActivity, Converter={StaticResource DateTimeToLastPlayedConverter}}" Style="{StaticResource QuietValue}" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,34,0">
+                                    <TextBlock Text="{Binding Source={StaticResource LOCTimePlayed}, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource QuietLabel}" />
+                                    <TextBlock Text="{Binding Playtime, Converter={StaticResource PlayTimeToStringConverter}}" Style="{StaticResource QuietValue}" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </StackPanel>
+                            <ButtonEx x:Name="PART_ButtonOptions" DockPanel.Dock="Right" Style="{StaticResource QuietRoundButton}" Width="70" Height="70" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <Grid x:Name="Info" Grid.Row="2" Margin="48,38,48,74">
+                            <Grid.RenderTransform><TranslateTransform x:Name="InfoShift" /></Grid.RenderTransform>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="430" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="About" CornerRadius="14" Background="{DynamicResource PanelBrush}" Padding="28,20,20,20" Margin="0,0,20,0">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource LOCGameDescriptionTitle}" FontFamily="{DynamicResource QuietFont}"
+                                               FontSize="25" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,12" />
+                                    <ScrollViewerEx x:Name="PART_ScrollHtmlDescription" CustomScrollAmount="42">
+                                        <HtmlTextView x:Name="PART_HtmlDescription" HtmlFontSize="18" HtmlFontFamily="Segoe UI" Margin="0,0,16,0"
+                                                      HtmlForeground="{DynamicResource TextColor}" LinkForeground="{DynamicResource GlyphColor}" FocusVisualStyle="{x:Null}" />
+                                    </ScrollViewerEx>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="Facts" Grid.Column="1" CornerRadius="14" Background="{DynamicResource PanelBrush}" Padding="28,22,24,6" ClipToBounds="True">
+                                <StackPanel>
+                                    <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Margin" Value="0,0,0,12" /><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=vReleaseDate}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                    <TextBlock Text="{Binding Source={StaticResource LOCGameReleaseDateTitle}, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource QuietLabel}" />
+                                    <TextBlock x:Name="vReleaseDate" Text="{Binding ReleaseDate}" Style="{StaticResource QuietValue}" FontSize="19" FontWeight="Normal" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                    <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Margin" Value="0,0,0,12" /><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=vDevelopers}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                    <TextBlock Text="{Binding Source={StaticResource LOCGameDevelopersTitle}, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource QuietLabel}" />
+                                    <TextBlock x:Name="vDevelopers" Text="{Binding Developers, Converter={StaticResource ListToStringConverter}}" Style="{StaticResource QuietValue}" FontSize="19" FontWeight="Normal" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                    <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Margin" Value="0,0,0,12" /><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=vGenres}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                    <TextBlock Text="{Binding Source={StaticResource LOCGameGenresTitle}, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource QuietLabel}" />
+                                    <TextBlock x:Name="vGenres" Text="{Binding Genres, Converter={StaticResource ListToStringConverter}}" Style="{StaticResource QuietValue}" FontSize="19" FontWeight="Normal" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                    <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Margin" Value="0,0,0,12" /><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=vPlatforms}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                    <TextBlock Text="{Binding Source={StaticResource LOCGamePlatformTitle}, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource QuietLabel}" />
+                                    <TextBlock x:Name="vPlatforms" Text="{Binding Platforms, Converter={StaticResource ListToStringConverter}}" Style="{StaticResource QuietValue}" FontSize="19" FontWeight="Normal" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="QuietMotion_Logo" Property="HasContent" Value="True">
+                            <Setter TargetName="NameFallback" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Description}" Value="">
+                            <Setter TargetName="About" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Facts" Property="Grid.Column" Value="0" />
+                            <Setter TargetName="Facts" Property="Grid.ColumnSpan" Value="2" />
+                            <Setter TargetName="Facts" Property="HorizontalAlignment" Value="Left" />
+                            <Setter TargetName="Facts" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="Facts" Property="MinWidth" Value="430" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Description}" Value="{x:Null}">
+                            <Setter TargetName="About" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Facts" Property="Grid.Column" Value="0" />
+                            <Setter TargetName="Facts" Property="Grid.ColumnSpan" Value="2" />
+                            <Setter TargetName="Facts" Property="HorizontalAlignment" Value="Left" />
+                            <Setter TargetName="Facts" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="Facts" Property="MinWidth" Value="430" />
+                        </DataTrigger>
+                        <Trigger Property="IsVisible" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Actions" Storyboard.TargetProperty="Opacity"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" /><DiscreteDoubleKeyFrame KeyTime="0:0:0.05" Value="0" /><SplineDoubleKeyFrame KeyTime="0:0:0.8" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="ActionsShift" Storyboard.TargetProperty="Y"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="30" /><DiscreteDoubleKeyFrame KeyTime="0:0:0.05" Value="30" /><SplineDoubleKeyFrame KeyTime="0:0:1.05" Value="0" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Info" Storyboard.TargetProperty="Opacity"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" /><DiscreteDoubleKeyFrame KeyTime="0:0:0.12" Value="0" /><SplineDoubleKeyFrame KeyTime="0:0:0.9" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="InfoShift" Storyboard.TargetProperty="Y"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="30" /><DiscreteDoubleKeyFrame KeyTime="0:0:0.12" Value="30" /><SplineDoubleKeyFrame KeyTime="0:0:1.15" Value="0" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
