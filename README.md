@@ -43,4 +43,4 @@ In fullscreen mode, the same steps are under **Menu > Extensions > Quiet Motion*
 
 ## Credits
 
-By [misikovich](https://github.com/misikovich) and Claude. Parts of the theme are based on Playnite's default theme ([license](LICENSE-Playnite.md)). Game artwork in the screenshots belongs to its owners.
+By [misikovich](https://github.com/misikovich) and Claude, under the [MIT license](LICENSE). Parts of the theme are based on Playnite's default theme ([license](LICENSE-Playnite.md)). Game artwork in the screenshots belongs to its owners.
