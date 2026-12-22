@@ -5,7 +5,7 @@ A calm, cinematic fullscreen theme for [Playnite](https://playnite.link), with s
 ![Demo](docs/demo.webp)
 
 - **Fluid motion:** gliding game row, crossfading backgrounds, sliding menus and tabs.
-- **Automatic artwork:** backgrounds, logos and covers from Steam, or from SteamGridDB with a free key. Animated backgrounds too.
+- **Automatic artwork:** backgrounds, logos and covers from Steam. With a free SteamGridDB key, each background is a random pick from the 10 most liked. Animated backgrounds too.
 - **Black and white menus** that stay out of the way of your games.
 - **Always a background:** games without one get their cover, blurred.
 
@@ -13,7 +13,7 @@ A calm, cinematic fullscreen theme for [Playnite](https://playnite.link), with s
 |---|---|
 | ![Home](docs/home.jpg) | ![Game page](docs/game-page.jpg) |
 | ![Game menu](docs/game-menu.jpg) | ![Main menu](docs/main-menu.jpg) |
-| ![Filters](docs/filters.jpg) | ![SteamGridDB key](docs/settings.png) |
+| ![Filters](docs/filters.jpg) | ![SteamGridDB key](docs/key.jpg) |
 
 ## Install
 
@@ -27,9 +27,9 @@ Using a coding agent? Point it at this repo. [AGENTS.md](AGENTS.md) tells it how
 
 ## SteamGridDB key (optional)
 
-In desktop mode, open **Menu > Extensions > Quiet Motion > Settings**, press **Get a key**, copy the key and press **Paste**. It is saved on your PC, unencrypted, and only sent to SteamGridDB.
+In fullscreen mode, open **Menu > Extensions > SteamGridDB key**. Press **Get a key**, copy the key in your browser, come back and press **Paste**. It is checked and saved right away.
 
-In fullscreen mode, the same steps are under **Menu > Extensions > Quiet Motion**. Playnite hides that entry by default: turn it on in **Menu > Settings > Menus**.
+The key stays on your PC, unencrypted, and is only sent to SteamGridDB. If the menu has no Extensions entry, turn it on in **Menu > Settings > Menus**.
 
 ## Good to know
 

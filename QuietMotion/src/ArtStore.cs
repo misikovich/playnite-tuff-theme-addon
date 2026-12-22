@@ -53,6 +53,7 @@ namespace QuietMotion
         private readonly CancellationTokenSource stop = new CancellationTokenSource();
         private readonly object saveLock = new object();
         private int running;
+        private volatile bool again;      // a forced update was asked for while another one was running
         private readonly string configPath;
         private string steamPath, key;
         private JObject filters = new JObject();
@@ -213,7 +214,7 @@ namespace QuietMotion
 
         public void UpdateAll(bool force)
         {
-            if (Interlocked.Exchange(ref running, 1) == 1) return;
+            if (Interlocked.Exchange(ref running, 1) == 1) { again |= force; return; }
             var games = api.Database.Games.Where(g => !g.Hidden).OrderByDescending(g => g.LastActivity ?? DateTime.MinValue).ToList();
             Task.Run(async () =>
             {
@@ -229,6 +230,9 @@ namespace QuietMotion
                 Save();
                 QuietMotionPlugin.Log.Info("Artwork up to date for " + games.Count + " games.");
                 running = 0;
+                if (!again || stop.IsCancellationRequested) return;
+                again = false;
+                await api.MainView.UIDispatcher.BeginInvoke(new Action(() => UpdateAll(true)));
             });
         }
 
@@ -279,6 +283,7 @@ namespace QuietMotion
             var a = state.GetOrAdd(g.Id, _ => new GameArt());
             var sig = "v1|" + string.Join("|", new[] { "styles", "types", "dimensions", "nsfw", "humor", "epilepsy" }.Select(k => Filter(k, "-"))) + "|" + (key != null);
             var fresh = !force && a.Sig == sig && DateTime.UtcNow - a.Checked < Ttl;
+            var newSource = a.Sig != null && a.Sig != sig;    // a key was added or removed, or the filters changed
             var changed = false;
             var dir = Path.Combine(root, g.Id.ToString());
 
@@ -305,10 +310,11 @@ namespace QuietMotion
 
             // One new hero per session until a few are on disk; art already on screen is never swapped out.
             var wantsHero = !a.NameMatched || weakBackground;
-            if (wantsHero && a.Heroes.Count < KeepHeroes)
+            if (wantsHero && (newSource || a.Heroes.Count < KeepHeroes))
             {
                 var file = await DownloadHero(g, a);
-                if (file != null && a.Pick == null) { a.Pick = file; changed = true; }
+                if (file != null && (newSource || a.Pick == null)) { a.Pick = file; changed = true; }
+                if (file != null && newSource) lock (a.Heroes) a.Heroes.RemoveAll(h => h != file);
             }
 
             await FillLibrary(g, a, cover == null, bg == null);
@@ -341,7 +347,13 @@ namespace QuietMotion
 
         private async Task Resolve(Game g, GameArt a)
         {
-            if (a.AppId != null || a.SgdbId != 0) return;
+            if (a.SgdbId != 0 || (a.AppId != null && key == null)) return;
+            if (a.AppId == null) await FindOnSteam(g, a);
+            await FindOnSteamGridDb(g, a);
+        }
+
+        private async Task FindOnSteam(Game g, GameArt a)
+        {
             if (g.PluginId == SteamPlugin && Regex.IsMatch(g.GameId ?? "", "^\\d+$")) a.AppId = g.GameId;
             var text = new StringBuilder();
             if (g.GameActions != null) foreach (var x in g.GameActions) text.Append(x.Path).Append(' ').Append(x.Arguments).Append(' ');
@@ -371,13 +383,17 @@ namespace QuietMotion
                 catch (Exception e) { QuietMotionPlugin.Log.Warn("Steam search failed for " + g.Name + ": " + e.Message); }
             }
 
+        }
+
+        private async Task FindOnSteamGridDb(Game g, GameArt a)
+        {
             if (key == null) return;
             if (a.AppId != null)
             {
                 var j = await Sgdb("games/steam/" + a.AppId);
                 if (j != null && j["data"] is JObject) a.SgdbId = (int)j["data"]["id"];
             }
-            else
+            else if (Norm(g.Name).Length >= 3)
             {
                 var j = await Sgdb("search/autocomplete/" + Uri.EscapeDataString(g.Name));
                 var hit = j == null ? null : (j["data"] as JArray ?? new JArray()).FirstOrDefault(i => Norm((string)i["name"]) == Norm(g.Name));

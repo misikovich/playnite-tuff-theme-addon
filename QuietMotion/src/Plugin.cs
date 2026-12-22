@@ -75,32 +75,21 @@ namespace QuietMotion
         public override ISettings GetSettings(bool firstRunSettings) { return settings; }
         public override UserControl GetSettingsView(bool firstRunView) { return new KeySettingsView(settings); }
 
-        // Playnite has no extension settings in fullscreen mode, so the same steps are menu items there.
-        private async void PasteKey()
-        {
-            var key = KeyTools.FromClipboard();
-            if (!KeyTools.LooksRight(key)) { PlayniteApi.Dialogs.ShowMessage("Copy your SteamGridDB key first, then choose this again."); return; }
-            var ok = await Art.TestKey(key);
-            if (ok == false) { PlayniteApi.Dialogs.ShowMessage("SteamGridDB refused this key."); return; }
-            Art.SetKey(key);
-            PlayniteApi.Dialogs.ShowMessage(ok == true ? "Key saved. Artwork is updating." : "Key saved, but SteamGridDB could not be reached to check it.");
-        }
-
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)
         {
+            var fullscreen = PlayniteApi.ApplicationInfo.Mode == ApplicationMode.Fullscreen;
             yield return new MainMenuItem
             {
-                Description = "Refresh Steam artwork",
-                MenuSection = "@Quiet Motion",
+                Description = "SteamGridDB key",
+                MenuSection = "@",
+                Action = a => { if (fullscreen) KeyWindow.Open(PlayniteApi); else OpenSettingsView(); }
+            };
+            yield return new MainMenuItem
+            {
+                Description = "Refresh artwork",
+                MenuSection = "@",
                 Action = a => Art.UpdateAll(true)
             };
-            if (PlayniteApi.ApplicationInfo.Mode == ApplicationMode.Desktop)
-            {
-                yield return new MainMenuItem { Description = "Settings", MenuSection = "@Quiet Motion", Action = a => OpenSettingsView() };
-                yield break;
-            }
-            yield return new MainMenuItem { Description = "Get a SteamGridDB key", MenuSection = "@Quiet Motion", Action = a => KeyTools.OpenPage() };
-            yield return new MainMenuItem { Description = "Paste SteamGridDB key", MenuSection = "@Quiet Motion", Action = a => PasteKey() };
         }
     }
 }

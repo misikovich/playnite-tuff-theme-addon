@@ -25,7 +25,7 @@ If Playnite is not in `%LOCALAPPDATA%\Playnite`, pass `-ProgramDir`. A portable 
 
 ## SteamGridDB key
 
-Optional. Never ask the user to paste the key into a chat. Send them to **Menu > Extensions > Quiet Motion > Settings** in desktop mode.
+Optional. Never ask the user to paste the key into a chat. Send them to **Menu > Extensions > SteamGridDB key** in fullscreen mode.
 
 ## Uninstall
 
