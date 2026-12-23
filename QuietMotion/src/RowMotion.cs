@@ -69,6 +69,8 @@ namespace QuietMotion
             var top = PresentationSource.FromVisual(win);
             var unit = l.TransformToAncestor(win).TransformBounds(new Rect(0, 0, 100, 100)).Width / 100;
             if (top != null && unit > 0) PixelScale = unit * top.CompositionTarget.TransformToDevice.M11;
+            SetCache("QuietCache", unit);
+            SetCache("QuietFineCache", unit * 2);
 
             Configure();
             ((FrameworkElement)VisualTreeHelper.GetParent(panel)).RenderTransform = shift;
@@ -80,6 +82,15 @@ namespace QuietMotion
             Snap();
             list.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Enter));
             QuietMotionPlugin.Log.Info("Row attached, pixel scale " + PixelScale.ToString("0.###"));
+        }
+
+        // Caches at exactly the screen's scale look the same as drawing directly. WPF adds the Windows display scale itself.
+        private static void SetCache(string key, double scale)
+        {
+            if (scale <= 0) return;
+            var c = new BitmapCache(scale);
+            c.Freeze();
+            Application.Current.Resources[key] = c;
         }
 
         private void SetPanel(string name, object value)

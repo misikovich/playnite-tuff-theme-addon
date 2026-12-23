@@ -9,20 +9,28 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid x:Name="Slot" Margin="8" Background="Transparent">
-                        <Border CornerRadius="14" Background="#FF080C16">
-                            <Border.CacheMode><BitmapCache /></Border.CacheMode>
-                            <Border.Effect>
-                                <DropShadowEffect ShadowDepth="10" Direction="270" BlurRadius="30" Color="Black" Opacity="0.55" />
-                            </Border.Effect>
-                        </Border>
+                        <!-- The cache sits on the parent: WPF applies an element's own effect after its cache, so on the same element the blur runs in every frame -->
+                        <Grid CacheMode="{DynamicResource QuietCache}">
+                            <Border CornerRadius="14" Background="#FF080C16">
+                                <Border.Effect>
+                                    <DropShadowEffect ShadowDepth="10" Direction="270" BlurRadius="30" Color="Black" Opacity="0.55" />
+                                </Border.Effect>
+                            </Border>
+                        </Grid>
                         <ContentPresenter />
-                        <Border x:Name="Ring" BorderThickness="4" BorderBrush="White" CornerRadius="22" Margin="-15" Opacity="0" IsHitTestVisible="False" />
-                        <TextBlock x:Name="Title" Text="{Binding DisplayName}" Opacity="0" IsHitTestVisible="False"
-                                   FontFamily="{DynamicResource QuietFont}" FontSize="30" FontWeight="Light" Foreground="{DynamicResource TextBrush}"
-                                   VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="4,0,-600,-52" MaxWidth="820" TextTrimming="CharacterEllipsis">
-                            <TextBlock.RenderTransform><TranslateTransform x:Name="TitleShift" /></TextBlock.RenderTransform>
-                            <TextBlock.Effect><DropShadowEffect ShadowDepth="2" Direction="270" BlurRadius="10" Color="Black" Opacity="0.6" /></TextBlock.Effect>
-                        </TextBlock>
+                        <!-- settles from 7 px further out; a transform, because changing the margin would mean a layout pass per frame -->
+                        <Border x:Name="Ring" BorderThickness="4" BorderBrush="White" CornerRadius="22" Margin="-8" Opacity="0" IsHitTestVisible="False"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform><ScaleTransform x:Name="RingScale" /></Border.RenderTransform>
+                        </Border>
+                        <Grid x:Name="Title" Opacity="0" IsHitTestVisible="False" CacheMode="{DynamicResource QuietFineCache}"
+                              VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="4,0,-600,-52">
+                            <Grid.RenderTransform><TranslateTransform x:Name="TitleShift" /></Grid.RenderTransform>
+                            <TextBlock Text="{Binding DisplayName}" HorizontalAlignment="Left" MaxWidth="820" TextTrimming="CharacterEllipsis"
+                                       FontFamily="{DynamicResource QuietFont}" FontSize="30" FontWeight="Light" Foreground="{DynamicResource TextBrush}">
+                                <TextBlock.Effect><DropShadowEffect ShadowDepth="2" Direction="270" BlurRadius="10" Color="Black" Opacity="0.6" /></TextBlock.Effect>
+                            </TextBlock>
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Tag" Value="wide">
@@ -31,7 +39,7 @@
                         <Trigger Property="IsFocused" Value="True">
                             <Setter Property="Panel.ZIndex" Value="90" />
                             <Trigger.EnterActions>
-                                <BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.26" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><ThicknessAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Margin"><DiscreteThicknessKeyFrame KeyTime="0:0:0" Value="-15" /><SplineThicknessKeyFrame KeyTime="0:0:0.6" Value="-8" KeySpline="0.16,1,0.3,1" /></ThicknessAnimationUsingKeyFrames></Storyboard></BeginStoryboard>
+                                <BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.26" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard>
                                 <BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Title" Storyboard.TargetProperty="Opacity"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" /><SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="TitleShift" Storyboard.TargetProperty="Y"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="-8" /><SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="0" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard>
                             </Trigger.EnterActions>
                             <Trigger.ExitActions>
@@ -39,6 +47,14 @@
                                 <BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="Title" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.12" Value="0" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard>
                             </Trigger.ExitActions>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="IsFocused" Value="True" /><Condition Property="Tag" Value="{x:Null}" /></MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleX"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0565" /><SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleY"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0385" /><SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></MultiTrigger.EnterActions>
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="IsFocused" Value="True" /><Condition Property="Tag" Value="wide" /></MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimationUsingKeyFrames Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleX"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0184" /><SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleY"><DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0385" /><SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" /></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></MultiTrigger.EnterActions>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

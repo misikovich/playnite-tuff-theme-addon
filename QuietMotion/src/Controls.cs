@@ -54,12 +54,32 @@ namespace QuietMotion
             if (path == null) return null;
             var hit = TryGet(path, width);
             if (hit != null) return hit;
-            var img = await Task.Run(() => Decode(path, width));
+            var win = Application.Current.MainWindow;
+            var screen = win == null || win.ActualWidth < 1 || win.ActualHeight < 1 ? new Size(16, 9) : new Size(win.ActualWidth, win.ActualHeight);
+            var img = await Task.Run(() => width == 0 ? FullScreen(path, screen) : Decode(path, width));
             if (img == null) return null;
             var list = width == 0 ? big : small;
             list.AddFirst(new Entry { Key = path + "|" + width, Image = img });
             while (list.Count > (width == 0 ? 6 : 160)) list.RemoveLast();
             return img;
+        }
+
+        /// Only the part that shows when it fills the screen, in the format the graphics card uses: less to copy when it appears.
+        private static BitmapSource FullScreen(string path, Size screen)
+        {
+            var img = Decode(path, 0);
+            if (img == null) return null;
+            int w = img.PixelWidth, h = img.PixelHeight;
+            var k = Math.Max(screen.Width / w, screen.Height / h);
+            int cw = Math.Min(w, (int)Math.Ceiling(screen.Width / k)), ch = Math.Min(h, (int)Math.Ceiling(screen.Height / k));
+            BitmapSource b = new CroppedBitmap(img, new Int32Rect((w - cw) / 2, (h - ch) / 2, cw, ch));
+            var raw = new byte[cw * ch * 4];
+            new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0).CopyPixels(raw, cw * 4, 0);
+            var solid = true;
+            for (var i = 3; i < raw.Length && solid; i += 4) solid = raw[i] == 255;
+            b = BitmapSource.Create(cw, ch, 96, 96, solid ? PixelFormats.Bgr32 : PixelFormats.Pbgra32, null, raw, cw * 4);
+            b.Freeze();
+            return b;
         }
 
         /// A small, strongly blurred and slightly darkened copy that is stretched over the screen for games without a background.
@@ -136,6 +156,8 @@ namespace QuietMotion
         private Game pending;
         private string shown;
         private int ticket;
+        private bool fading;
+        private const string Loading = "loading";
 
         public Backdrop()
         {
@@ -196,7 +218,7 @@ namespace QuietMotion
             var v = new MediaElement
             {
                 LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, IsMuted = true, ScrubbingEnabled = true,
-                Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0
+                Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0, Tag = Loading
             };
             v.MediaEnded += (s, e) => { v.Position = TimeSpan.Zero; v.Play(); };
             v.MediaOpened += (s, e) =>
@@ -204,6 +226,7 @@ namespace QuietMotion
                 if (mine != ticket) { Discard(v); return; }
                 shown = path;
                 stage.Children.Remove(v);
+                v.Tag = null;
                 FadeIn(v);
             };
             v.MediaFailed += async (s, e) =>
@@ -227,17 +250,35 @@ namespace QuietMotion
             layer.RenderTransform = settle;
             layer.Opacity = 0;
             stage.Children.Add(layer);
-            var fade = Ease.Soft(0, 1, FadeMs);
-            fade.Completed += (s, e) =>
-            {
-                var i = stage.Children.IndexOf(layer);
-                if (i <= 0) return;
-                foreach (var old in stage.Children.Cast<UIElement>().Take(i).ToList()) Discard(old);
-            };
-            layer.BeginAnimation(OpacityProperty, fade);
+            layer.BeginAnimation(OpacityProperty, Ease.Soft(0, 1, FadeMs));
+            if (!fading) { fading = true; CompositionTarget.Rendering += Cull; }
             settle.BeginAnimation(ScaleTransform.ScaleXProperty, Ease.Quiet(1.03, 1, 1800, 0));
             settle.BeginAnimation(ScaleTransform.ScaleYProperty, Ease.Quiet(1.03, 1, 1800, 0));
             PlayVideos();
+        }
+
+        /// Fast scrolling starts a new fade before the last one ends. Drop each layer as soon as the ones above it
+        /// hide it completely (less than half a colour step shows through), not when their fades are over.
+        private void Cull(object sender, EventArgs e)
+        {
+            double through = 1;
+            var full = false;
+            for (var i = stage.Children.Count - 1; i >= 0; i--)
+            {
+                var layer = (FrameworkElement)stage.Children[i];
+                if (Equals(layer.Tag, Loading)) continue;
+                if (through < 1.0 / 512) { Discard(layer); continue; }
+                through *= 1 - layer.Opacity;
+                var still = layer as Image;
+                if (through < 1.0 / 512) full = still == null || still.Source == null || ((BitmapSource)still.Source).Format != PixelFormats.Pbgra32;
+            }
+            // tells the theme that nothing behind the art can be seen
+            var slot = VisualTreeHelper.GetParent(this);
+            while (slot != null && !(slot is ContentControl && ((ContentControl)slot).Name == "QuietMotion_Backdrop")) slot = VisualTreeHelper.GetParent(slot);
+            if (slot != null && !Equals(((ContentControl)slot).Tag, full ? "full" : null)) ((ContentControl)slot).Tag = full ? "full" : null;
+            if (through > 0) return;
+            fading = false;
+            CompositionTarget.Rendering -= Cull;
         }
 
         private void Discard(UIElement e)
@@ -366,6 +407,8 @@ namespace QuietMotion
             g.Children.Add(tile);
             g.Children.Add(name);
             g.Children.Add(art);
+            // cutting the round corners again in every frame is what used to limit the frame rate
+            g.SetResourceReference(CacheModeProperty, "QuietCache");
             Content = g;
             Action<Guid> onArt = id => { if (game != null && game.Id == id) Show(); };
             Loaded += (s, e) => { QuietMotionPlugin.Art.Changed -= onArt; QuietMotionPlugin.Art.Changed += onArt; Show(); };

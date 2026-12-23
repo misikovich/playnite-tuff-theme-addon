@@ -85,6 +85,11 @@
         <GradientStop Color="#FF060606" Offset="0.92" />
     </LinearGradientBrush>
 
+    <!-- Blurred shadows and rounded covers are costly to redraw, so they are drawn once and reused while they move.
+         The extension replaces these with caches that match the real screen scale; the fine one keeps thin text sharp. -->
+    <BitmapCache x:Key="QuietCache" RenderAtScale="1.5" />
+    <BitmapCache x:Key="QuietFineCache" RenderAtScale="3" />
+
     <SolidColorBrush x:Key="WarningBrush" Color="#FF979797" />
 
     <SolidColorBrush x:Key="InkBrush" Color="#FF0D0D0D" />

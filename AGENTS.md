@@ -37,3 +37,4 @@ Close Playnite, pick another theme by restoring the `Theme` value in `fullscreen
 
 - Playnite checks each theme file on its own: a `StaticResource` must be defined in the same file or in Playnite's default theme.
 - The extension must compile as C# 5 (no `?.`, no `$""`).
+- To cache a shadow, put `CacheMode` on a parent of the element with the `Effect`. On the same element the blur still runs in every frame.

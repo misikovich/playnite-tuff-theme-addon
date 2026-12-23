@@ -6,7 +6,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Main}">
                     <Grid x:Name="PART_MainHost">
-                        <Grid x:Name="PART_ViewHost" Background="{DynamicResource MainBackgourndBrush}">
+                        <Grid x:Name="PART_ViewHost">
+                            <Border x:Name="Base" Background="{DynamicResource MainBackgourndBrush}" IsHitTestVisible="False" />
                             <!-- Backdrop: shared by home, game page and launch screen -->
                             <FadeImage x:Name="PART_ImageBackground" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                             <ContentControl x:Name="QuietMotion_Backdrop" Focusable="False" IsHitTestVisible="False"
@@ -125,6 +126,10 @@
                     <ControlTemplate.Triggers>
                         <Trigger SourceName="QuietMotion_Backdrop" Property="HasContent" Value="True">
                             <Setter TargetName="PART_ImageBackground" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- set by the extension while the art hides everything behind it -->
+                        <Trigger SourceName="QuietMotion_Backdrop" Property="Tag" Value="full">
+                            <Setter TargetName="Base" Property="Visibility" Value="Hidden" />
                         </Trigger>
                         <DataTrigger Binding="{Binding GameDetailsVisible}" Value="True">
                             <Setter TargetName="BackHint" Property="Visibility" Value="Visible" />
