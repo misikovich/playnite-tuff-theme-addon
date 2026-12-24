@@ -30,7 +30,9 @@ namespace QuietMotion
 
         /// The theme's --qc-ease.
         public static DoubleAnimationUsingKeyFrames Quiet(double? from, double to, int ms, int delay) { return To(from, to, ms, delay, 0.16, 1, 0.3, 1); }
-        /// The backdrop crossfade curve.
+        /// Starts and ends gently, for crossfades between backgrounds.
+        public static DoubleAnimationUsingKeyFrames Blend(double? from, double to, int ms) { return To(from, to, ms, 0, 0.3, 0, 0.3, 1); }
+        /// Quick to start, for small things that fade.
         public static DoubleAnimationUsingKeyFrames Soft(double? from, double to, int ms, int delay = 0) { return To(from, to, ms, delay, 0.33, 1, 0.68, 1); }
     }
 
@@ -38,7 +40,28 @@ namespace QuietMotion
     public class ScreenArt
     {
         public BitmapSource Image;
+        public Rect Place;  // where it goes, with the screen as 0..1; the crop is in whole pixels, so it is a little larger
         public bool Full;   // nothing sharper to load
+    }
+
+    /// Draws the art exactly in its place, so that the preview and the sharp picture cover each other.
+    public class ArtImage : FrameworkElement
+    {
+        private readonly ScreenArt art;
+
+        public ArtImage(ScreenArt art)
+        {
+            this.art = art;
+            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
+        }
+
+        public bool Solid { get { return art.Image.Format != PixelFormats.Pbgra32; } }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            var p = art.Place;
+            dc.DrawImage(art.Image, new Rect(p.X * ActualWidth, p.Y * ActualHeight, p.Width * ActualWidth, p.Height * ActualHeight));
+        }
     }
 
     /// Off-thread decoding with a small most-recently-used cache.
@@ -99,10 +122,10 @@ namespace QuietMotion
         private static ScreenArt FullScreen(string path, Size screen, bool preview)
         {
             var width = 0;
+            var size = PixelSize(path);
+            if (size.Width < 1) return null;
             if (preview)
             {
-                var size = PixelSize(path);
-                if (size.Width < 1) return null;
                 var shows = Math.Min(size.Width, screen.Width / Math.Max(screen.Width / size.Width, screen.Height / size.Height));
                 if (shows > PreviewWidth * 1.4) width = (int)(size.Width * PreviewWidth / shows);
             }
@@ -111,14 +134,19 @@ namespace QuietMotion
             int w = img.PixelWidth, h = img.PixelHeight;
             var k = Math.Max(screen.Width / w, screen.Height / h);
             int cw = Math.Min(w, (int)Math.Ceiling(screen.Width / k)), ch = Math.Min(h, (int)Math.Ceiling(screen.Height / k));
-            BitmapSource b = new CroppedBitmap(img, new Int32Rect((w - cw) / 2, (h - ch) / 2, cw, ch));
+            int left = (w - cw) / 2, top = (h - ch) / 2;
+            // the size of the whole picture on the screen, from the file's own size: a scaled copy is rounded to whole pixels
+            var fill = Math.Max(screen.Width / size.Width, screen.Height / size.Height);
+            double tw = size.Width * fill / screen.Width, th = size.Height * fill / screen.Height;
+            var place = new Rect(0.5 - (tw / 2) + (tw * left / w), 0.5 - (th / 2) + (th * top / h), tw * cw / w, th * ch / h);
+            BitmapSource b = new CroppedBitmap(img, new Int32Rect(left, top, cw, ch));
             var raw = new byte[cw * ch * 4];
             new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0).CopyPixels(raw, cw * 4, 0);
             var solid = true;
             for (var i = 3; i < raw.Length && solid; i += 4) solid = raw[i] == 255;
             b = BitmapSource.Create(cw, ch, 96, 96, solid ? PixelFormats.Bgr32 : PixelFormats.Pbgra32, null, raw, cw * 4);
             b.Freeze();
-            return new ScreenArt { Image = b, Full = width == 0 };
+            return new ScreenArt { Image = b, Place = place, Full = width == 0 };
         }
 
         private static Size PixelSize(string path)
@@ -286,7 +314,7 @@ namespace QuietMotion
     /// While games go by it only shows small previews. The sharp picture or the video follows once the row rests.
     public class Backdrop : PluginUserControl
     {
-        private const int FadeMs = 1100, SharpenMs = 450, RestMs = 450;
+        private const int FadeMs = 1000, SharpenMs = 700, RestMs = 450;
         private static Backdrop current;
         private static bool gameRunning;
         private readonly Grid stage = new Grid();
@@ -294,8 +322,8 @@ namespace QuietMotion
         private readonly DispatcherTimer debounce, rest;
         private Game pending;
         private string wanted;        // the art of the game that was asked for last
-        private bool resting, sharp;  // sharp: the final version is there or on its way
-        private ScaleTransform settle;
+        private bool resting, previewed, sharp;  // sharp: the final version is there or on its way
+        private Grid newest;          // the layer that was added last; layers hold a preview and what replaces it
         private int ticket;
         private bool fading;
         private const string Loading = "loading";
@@ -338,18 +366,20 @@ namespace QuietMotion
             if (path == wanted) return;
             var mine = ++ticket;
             wanted = path;
+            previewed = false;
             sharp = true;   // until it is known that something better can follow
             if (cover != null || path == "")
             {
                 var img = cover == null ? null : await Task.Run(() => Images.Blurred(cover));
-                if (mine == ticket) FadeIn(img == null ? Plain() : Still(img), false);
+                if (mine == ticket) FadeIn(img == null ? Plain() : Still(img));
                 return;
             }
             var video = ArtStore.IsVideo(path);
             var first = await Images.LoadScreen(video ? Stills.Get(path) : path, true);
             if (mine != ticket) return;
-            if (first != null) FadeIn(Still(first.Image), false);
-            else if (!video) FadeIn(Plain(), false);
+            previewed = first != null || !video;
+            if (first != null) FadeIn(new ArtImage(first));
+            else if (!video) FadeIn(Plain());
             sharp = !video && (first == null || first.Full);
             if (resting) Sharpen();
         }
@@ -364,7 +394,7 @@ namespace QuietMotion
             var img = await Images.LoadScreen(wanted, false);
             if (mine != ticket) return;
             if (!resting) { sharp = false; return; }   // the next rest tries again
-            if (img != null) FadeIn(Still(img.Image), true);
+            if (img != null) Refine(new ArtImage(img));
         }
 
         // No art and no cover: a solid layer in the theme's background colour, so the old picture fades away under it.
@@ -396,12 +426,12 @@ namespace QuietMotion
                 if (!resting) { Discard(v); sharp = false; return; }
                 stage.Children.Remove(v);
                 v.Tag = null;
-                FadeIn(v, File.Exists(Stills.FileFor(path)));
+                if (previewed) Refine(v); else FadeIn(v);
             };
             v.MediaFailed += async (s, e) =>
             {
                 QuietMotionPlugin.Log.Warn("Animated art failed: " + e.ErrorException.Message);
-                var visible = v.Tag == null && stage.Children.Contains(v);
+                var visible = v.Tag == null && v.Parent != null;
                 Discard(v);
                 if (visible)
                 {
@@ -409,7 +439,7 @@ namespace QuietMotion
                 }
                 var img = await Images.LoadScreen(QuietMotionPlugin.Art.StillHero(g), false);
                 if (mine != ticket) return;
-                if (img != null) FadeIn(Still(img.Image), false);
+                if (img != null) FadeIn(new ArtImage(img));
                 else if (visible) wanted = null;   // nothing on the screen: selecting the game again tries again
             };
             stage.Children.Insert(0, v);   // hidden until the first frame is ready
@@ -417,21 +447,34 @@ namespace QuietMotion
             v.Play();
         }
 
-        /// same: the layer shows the same picture as the one below, so it joins that one's movement.
-        private void FadeIn(FrameworkElement layer, bool same)
+        private void FadeIn(FrameworkElement picture)
         {
-            same &= settle != null;
-            if (!same) settle = new ScaleTransform(1.03, 1.03);
-            layer.RenderTransformOrigin = new Point(0.5, 0.5);
-            layer.RenderTransform = settle;
-            layer.Opacity = 0;
+            var settle = new ScaleTransform(1.03, 1.03);
+            var layer = newest = new Grid { Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = settle };
+            layer.Children.Add(picture);
             stage.Children.Add(layer);
-            layer.BeginAnimation(OpacityProperty, Ease.Soft(0, 1, same ? SharpenMs : FadeMs));
+            layer.BeginAnimation(OpacityProperty, Ease.Blend(0, 1, FadeMs));
             if (!fading) { fading = true; CompositionTarget.Rendering += Cull; }
-            PlayVideos();
-            if (same) return;
             settle.BeginAnimation(ScaleTransform.ScaleXProperty, Ease.Quiet(1.03, 1, 1800, 0));
             settle.BeginAnimation(ScaleTransform.ScaleYProperty, Ease.Quiet(1.03, 1, 1800, 0));
+            PlayVideos();
+        }
+
+        /// Replaces the preview inside its own layer. On top of it, it would cut the layer's own fade short.
+        private void Refine(FrameworkElement picture)
+        {
+            var layer = newest;
+            if (layer == null || !stage.Children.Contains(layer)) { FadeIn(picture); return; }
+            var fade = Ease.Blend(0, 1, SharpenMs);
+            fade.Completed += (s, e) =>
+            {
+                var at = layer.Children.IndexOf(picture);
+                if (at > 0) layer.Children.RemoveRange(0, at);
+            };
+            picture.Opacity = 0;
+            layer.Children.Add(picture);
+            picture.BeginAnimation(OpacityProperty, fade);
+            PlayVideos();
         }
 
         /// Fast scrolling starts a new fade before the last one ends. Drop each layer as soon as the ones above it
@@ -447,8 +490,7 @@ namespace QuietMotion
                 if (!any) { any = true; done = layer.Opacity >= 1; }   // the newest one
                 if (through < 1.0 / 512) { Discard(layer); continue; }
                 through *= 1 - layer.Opacity;
-                var still = layer as Image;
-                if (through < 1.0 / 512) full = still == null || still.Source == null || ((BitmapSource)still.Source).Format != PixelFormats.Pbgra32;
+                if (through < 1.0 / 512) full = ((Grid)layer).Children.OfType<ArtImage>().All(p => p.Solid);
             }
             // tells the theme that nothing behind the art can be seen
             var slot = VisualTreeHelper.GetParent(this);
@@ -459,17 +501,23 @@ namespace QuietMotion
             CompositionTarget.Rendering -= Cull;
         }
 
-        private void Discard(UIElement e)
+        /// Takes out a layer, or a video together with its layer if nothing else is in it.
+        private void Discard(FrameworkElement e)
         {
             var v = e as MediaElement;
+            var layer = e as Grid;
             if (v != null) { v.Stop(); v.Close(); v.Source = null; }
-            stage.Children.Remove(e);
+            else if (layer != null) foreach (var inside in layer.Children.OfType<MediaElement>().ToList()) Discard(inside);
+            var parent = e.Parent as Grid;
+            if (parent == null) return;
+            parent.Children.Remove(e);
+            if (parent != stage && parent.Children.Count == 0) stage.Children.Remove(parent);
         }
 
         private void PlayVideos()
         {
             var play = !gameRunning && Application.Current.Windows.Cast<Window>().Any(w => w.IsActive);
-            foreach (var v in stage.Children.OfType<MediaElement>()) { if (play) v.Play(); else v.Pause(); }
+            foreach (var v in stage.Children.OfType<MediaElement>().Concat(stage.Children.OfType<Grid>().SelectMany(l => l.Children.OfType<MediaElement>())).ToList()) { if (play) v.Play(); else v.Pause(); }
         }
 
         /// Decode the previews of the neighbours ahead of time so the next move has its art ready.
