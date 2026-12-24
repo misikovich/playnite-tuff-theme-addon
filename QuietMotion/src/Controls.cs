@@ -232,7 +232,13 @@ namespace QuietMotion
             v.MediaFailed += async (s, e) =>
             {
                 QuietMotionPlugin.Log.Warn("Animated art failed: " + e.ErrorException.Message);
+                var visible = v.Tag == null && stage.Children.Contains(v);
                 Discard(v);
+                if (visible)
+                {
+                    if (shown == path) shown = null;
+                    Cull(null, null);   // the layers under it may be gone already, so show the theme's background again
+                }
                 var img = await Images.Load(QuietMotionPlugin.Art.StillHero(g), 0);
                 if (mine != ticket || img == null) return;
                 shown = path;
@@ -262,11 +268,12 @@ namespace QuietMotion
         private void Cull(object sender, EventArgs e)
         {
             double through = 1;
-            var full = false;
+            bool full = false, any = false, done = true;
             for (var i = stage.Children.Count - 1; i >= 0; i--)
             {
                 var layer = (FrameworkElement)stage.Children[i];
                 if (Equals(layer.Tag, Loading)) continue;
+                if (!any) { any = true; done = layer.Opacity >= 1; }   // the newest one
                 if (through < 1.0 / 512) { Discard(layer); continue; }
                 through *= 1 - layer.Opacity;
                 var still = layer as Image;
@@ -276,7 +283,7 @@ namespace QuietMotion
             var slot = VisualTreeHelper.GetParent(this);
             while (slot != null && !(slot is ContentControl && ((ContentControl)slot).Name == "QuietMotion_Backdrop")) slot = VisualTreeHelper.GetParent(slot);
             if (slot != null && !Equals(((ContentControl)slot).Tag, full ? "full" : null)) ((ContentControl)slot).Tag = full ? "full" : null;
-            if (through > 0) return;
+            if (!done) return;
             fading = false;
             CompositionTarget.Rendering -= Cull;
         }
