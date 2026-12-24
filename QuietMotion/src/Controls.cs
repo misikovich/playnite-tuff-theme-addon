@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -33,41 +34,79 @@ namespace QuietMotion
         public static DoubleAnimationUsingKeyFrames Soft(double? from, double to, int ms, int delay = 0) { return To(from, to, ms, delay, 0.33, 1, 0.68, 1); }
     }
 
+    /// Art cropped to the part that fills the screen.
+    public class ScreenArt
+    {
+        public BitmapSource Image;
+        public bool Full;   // nothing sharper to load
+    }
+
     /// Off-thread decoding with a small most-recently-used cache.
     public static class Images
     {
-        private class Entry { public string Key; public BitmapSource Image; }
-        private static readonly LinkedList<Entry> big = new LinkedList<Entry>(), small = new LinkedList<Entry>();
+        private class Entry { public string Key; public object Image; }
+        private static readonly LinkedList<Entry> small = new LinkedList<Entry>(), previews = new LinkedList<Entry>(), big = new LinkedList<Entry>();
+        private static readonly Dictionary<string, Task<ScreenArt>> loading = new Dictionary<string, Task<ScreenArt>>();
+        private const int PreviewWidth = 960;
 
-        public static BitmapSource TryGet(string path, int width)
+        private static object Find(LinkedList<Entry> list, string key)
         {
-            var key = path + "|" + width;
-            var list = width == 0 ? big : small;
             for (var n = list.First; n != null; n = n.Next)
                 if (n.Value.Key == key) { list.Remove(n); list.AddFirst(n); return n.Value.Image; }
             return null;
         }
 
-        /// width 0 = full-screen art. Call from the UI thread.
+        private static void Keep(LinkedList<Entry> list, string key, object image, int max)
+        {
+            list.AddFirst(new Entry { Key = key, Image = image });
+            while (list.Count > max) list.RemoveLast();
+        }
+
+        public static BitmapSource TryGet(string path, int width) { return (BitmapSource)Find(small, path + "|" + width); }
+
+        /// Call from the UI thread.
         public static async Task<BitmapSource> Load(string path, int width)
         {
             if (path == null) return null;
             var hit = TryGet(path, width);
             if (hit != null) return hit;
-            var win = Application.Current.MainWindow;
-            var screen = win == null || win.ActualWidth < 1 || win.ActualHeight < 1 ? new Size(16, 9) : new Size(win.ActualWidth, win.ActualHeight);
-            var img = await Task.Run(() => width == 0 ? FullScreen(path, screen) : Decode(path, width));
-            if (img == null) return null;
-            var list = width == 0 ? big : small;
-            list.AddFirst(new Entry { Key = path + "|" + width, Image = img });
-            while (list.Count > (width == 0 ? 6 : 160)) list.RemoveLast();
+            var img = await Task.Run(() => Decode(path, width));
+            if (img != null) Keep(small, path + "|" + width, img, 160);
             return img;
         }
 
-        /// Only the part that shows when it fills the screen, in the format the graphics card uses: less to copy when it appears.
-        private static BitmapSource FullScreen(string path, Size screen)
+        /// Full-screen art, or a small preview of it that is quick to put on the screen. Call from the UI thread.
+        public static async Task<ScreenArt> LoadScreen(string path, bool preview)
         {
-            var img = Decode(path, 0);
+            if (path == null) return null;
+            var list = preview ? previews : big;
+            var hit = (ScreenArt)Find(list, path);
+            if (hit != null) return hit;
+            var key = path + (preview ? "|p" : "|f");
+            Task<ScreenArt> task;
+            if (loading.TryGetValue(key, out task)) return await task;
+            var win = Application.Current.MainWindow;
+            var screen = win == null || win.ActualWidth < 1 || win.ActualHeight < 1 ? new Size(16, 9) : new Size(win.ActualWidth, win.ActualHeight);
+            loading[key] = task = Task.Run(() => FullScreen(path, screen, preview));
+            ScreenArt art;
+            try { art = await task; }
+            finally { loading.Remove(key); }
+            if (art != null) Keep(list, path, art, preview ? 24 : 4);
+            return art;
+        }
+
+        /// Only the part that shows when it fills the screen, in the format the graphics card uses: less to copy when it appears.
+        private static ScreenArt FullScreen(string path, Size screen, bool preview)
+        {
+            var width = 0;
+            if (preview)
+            {
+                var size = PixelSize(path);
+                if (size.Width < 1) return null;
+                var shows = Math.Min(size.Width, screen.Width / Math.Max(screen.Width / size.Width, screen.Height / size.Height));
+                if (shows > PreviewWidth * 1.4) width = (int)(size.Width * PreviewWidth / shows);
+            }
+            var img = Decode(path, width);
             if (img == null) return null;
             int w = img.PixelWidth, h = img.PixelHeight;
             var k = Math.Max(screen.Width / w, screen.Height / h);
@@ -79,7 +118,20 @@ namespace QuietMotion
             for (var i = 3; i < raw.Length && solid; i += 4) solid = raw[i] == 255;
             b = BitmapSource.Create(cw, ch, 96, 96, solid ? PixelFormats.Bgr32 : PixelFormats.Pbgra32, null, raw, cw * 4);
             b.Freeze();
-            return b;
+            return new ScreenArt { Image = b, Full = width == 0 };
+        }
+
+        private static Size PixelSize(string path)
+        {
+            try
+            {
+                using (var probe = File.OpenRead(path))
+                {
+                    var f = BitmapDecoder.Create(probe, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+                    return new Size(f.PixelWidth, f.PixelHeight);
+                }
+            }
+            catch (Exception e) { QuietMotionPlugin.Log.Warn("Cannot read " + path + ": " + e.Message); return new Size(0, 0); }
         }
 
         /// A small, strongly blurred and slightly darkened copy that is stretched over the screen for games without a background.
@@ -144,17 +196,106 @@ namespace QuietMotion
         }
     }
 
+    /// The first frame of each video, saved once next to it, so that something can be shown before the video plays.
+    public static class Stills
+    {
+        private static readonly HashSet<string> asked = new HashSet<string>();
+        private static readonly Queue<string> queue = new Queue<string>();
+        private static bool busy;
+
+        public static string FileFor(string video) { return video + ".jpg"; }
+
+        /// The saved frame, or null after asking for it to be made. Call from the UI thread.
+        public static string Get(string video)
+        {
+            var f = FileFor(video);
+            try { if (File.Exists(f) && File.GetLastWriteTimeUtc(f) >= File.GetLastWriteTimeUtc(video)) return f; } catch (IOException) { }
+            if (!asked.Add(video)) return null;
+            lock (queue)
+            {
+                queue.Enqueue(video);
+                if (busy) return null;
+                busy = true;
+            }
+            var t = new Thread(Work) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "QuietMotion stills" };
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+            return null;
+        }
+
+        private static void Work()
+        {
+            while (true)
+            {
+                string video;
+                lock (queue)
+                {
+                    if (queue.Count == 0) { busy = false; break; }
+                    video = queue.Dequeue();
+                }
+                try { Grab(video); }
+                catch (Exception e) { QuietMotionPlugin.Log.Warn("No still for " + video + ": " + e.Message); }
+            }
+            Dispatcher.CurrentDispatcher.InvokeShutdown();
+        }
+
+        private static void Wait(int ms, Func<bool> done)
+        {
+            var until = DateTime.UtcNow.AddMilliseconds(ms);
+            var frame = new DispatcherFrame();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+            t.Tick += (s, e) => { if (done() || DateTime.UtcNow > until) { t.Stop(); frame.Continue = false; } };
+            t.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        private static void Grab(string video)
+        {
+            var p = new MediaPlayer { IsMuted = true, ScrubbingEnabled = true };
+            try
+            {
+                var failed = false;
+                p.MediaFailed += (s, e) => failed = true;
+                p.Open(new Uri(video));
+                p.Pause();
+                p.Position = TimeSpan.Zero;
+                Wait(8000, () => failed || p.NaturalVideoHeight > 0);
+                if (failed || p.NaturalVideoHeight == 0) return;
+                Wait(500, () => false);   // the frame itself comes a little after the size
+                var h = Math.Min(600, p.NaturalVideoHeight);
+                var w = Math.Max(1, (int)Math.Round((double)h * p.NaturalVideoWidth / p.NaturalVideoHeight));
+                var d = new DrawingVisual();
+                using (var c = d.RenderOpen()) c.DrawVideo(p, new Rect(0, 0, w, h));
+                var shot = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                shot.Render(d);
+                var raw = new byte[w * h * 4];
+                shot.CopyPixels(raw, w * 4, 0);
+                if (raw.Where((b, i) => i % 4 == 3).All(b => b == 0)) return;   // no frame was drawn
+                var j = new JpegBitmapEncoder { QualityLevel = 88 };
+                j.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(shot, PixelFormats.Bgr32, null, 0)));
+                var tmp = FileFor(video) + ".tmp";
+                using (var f = File.Create(tmp)) j.Save(f);
+                File.Delete(FileFor(video));
+                File.Move(tmp, FileFor(video));
+            }
+            finally { p.Close(); }
+        }
+    }
+
     /// Full-screen art: 1.1 s crossfade with a slight settle, animated heroes, zoom on launch.
+    /// While games go by it only shows small previews. The sharp picture or the video follows once the row rests.
     public class Backdrop : PluginUserControl
     {
-        private const int FadeMs = 1100;
+        private const int FadeMs = 1100, SharpenMs = 450, RestMs = 450;
         private static Backdrop current;
         private static bool gameRunning;
         private readonly Grid stage = new Grid();
         private readonly ScaleTransform zoom = new ScaleTransform(1, 1);
-        private readonly DispatcherTimer debounce;
+        private readonly DispatcherTimer debounce, rest;
         private Game pending;
-        private string shown;
+        private string wanted;        // the art of the game that was asked for last
+        private bool resting, sharp;  // sharp: the final version is there or on its way
+        private ScaleTransform settle;
         private int ticket;
         private bool fading;
         private const string Loading = "loading";
@@ -168,8 +309,10 @@ namespace QuietMotion
             stage.RenderTransformOrigin = new Point(0.5, 0.5);
             stage.RenderTransform = zoom;
             Content = stage;
-            debounce = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(110) };
+            debounce = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(60) };
             debounce.Tick += (s, e) => { debounce.Stop(); Show(pending); };
+            rest = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(RestMs) };
+            rest.Tick += (s, e) => { rest.Stop(); resting = true; Sharpen(); };
             QuietMotionPlugin.Art.Changed += id => { if (pending != null && pending.Id == id) Show(pending); };
             Application.Current.Activated += (s, e) => PlayVideos();
             Application.Current.Deactivated += (s, e) => PlayVideos();
@@ -180,7 +323,10 @@ namespace QuietMotion
             if (newContext == null) return;   // keep the art while menus rebuild the selection
             pending = newContext;
             debounce.Stop();
-            if (shown == null) Show(newContext); else debounce.Start();
+            resting = false;
+            rest.Stop();
+            rest.Start();
+            if (wanted == null) Show(newContext); else debounce.Start();
         }
 
         private async void Show(Game g)
@@ -189,13 +335,36 @@ namespace QuietMotion
             var path = art.Hero(g) ?? "";
             var cover = path == "" ? art.CoverFile(g) : null;
             if (cover != null) path = "blur|" + cover;
-            if (path == shown) return;
+            if (path == wanted) return;
             var mine = ++ticket;
-            if (ArtStore.IsVideo(path)) { ShowVideo(g, path, mine); return; }
-            var img = cover != null ? await Task.Run(() => Images.Blurred(cover)) : path == "" ? null : await Images.Load(path, 0);
+            wanted = path;
+            sharp = true;   // until it is known that something better can follow
+            if (cover != null || path == "")
+            {
+                var img = cover == null ? null : await Task.Run(() => Images.Blurred(cover));
+                if (mine == ticket) FadeIn(img == null ? Plain() : Still(img), false);
+                return;
+            }
+            var video = ArtStore.IsVideo(path);
+            var first = await Images.LoadScreen(video ? Stills.Get(path) : path, true);
             if (mine != ticket) return;
-            shown = path;
-            FadeIn(img == null ? Plain() : Still(img));
+            if (first != null) FadeIn(Still(first.Image), false);
+            else if (!video) FadeIn(Plain(), false);
+            sharp = !video && (first == null || first.Full);
+            if (resting) Sharpen();
+        }
+
+        /// Replaces the preview with the real thing. Not during scrolling: a large picture costs a slow frame, and a video even more.
+        private async void Sharpen()
+        {
+            if (sharp || wanted == null) return;
+            sharp = true;
+            var mine = ticket;
+            if (ArtStore.IsVideo(wanted)) { ShowVideo(pending, wanted, mine); return; }
+            var img = await Images.LoadScreen(wanted, false);
+            if (mine != ticket) return;
+            if (!resting) { sharp = false; return; }   // the next rest tries again
+            if (img != null) FadeIn(Still(img.Image), true);
         }
 
         // No art and no cover: a solid layer in the theme's background colour, so the old picture fades away under it.
@@ -224,10 +393,10 @@ namespace QuietMotion
             v.MediaOpened += (s, e) =>
             {
                 if (mine != ticket) { Discard(v); return; }
-                shown = path;
+                if (!resting) { Discard(v); sharp = false; return; }
                 stage.Children.Remove(v);
                 v.Tag = null;
-                FadeIn(v);
+                FadeIn(v, File.Exists(Stills.FileFor(path)));
             };
             v.MediaFailed += async (s, e) =>
             {
@@ -236,31 +405,33 @@ namespace QuietMotion
                 Discard(v);
                 if (visible)
                 {
-                    if (shown == path) shown = null;
                     Cull(null, null);   // the layers under it may be gone already, so show the theme's background again
                 }
-                var img = await Images.Load(QuietMotionPlugin.Art.StillHero(g), 0);
-                if (mine != ticket || img == null) return;
-                shown = path;
-                FadeIn(Still(img));
+                var img = await Images.LoadScreen(QuietMotionPlugin.Art.StillHero(g), false);
+                if (mine != ticket) return;
+                if (img != null) FadeIn(Still(img.Image), false);
+                else if (visible) wanted = null;   // nothing on the screen: selecting the game again tries again
             };
             stage.Children.Insert(0, v);   // hidden until the first frame is ready
             v.Source = new Uri(path);
             v.Play();
         }
 
-        private void FadeIn(FrameworkElement layer)
+        /// same: the layer shows the same picture as the one below, so it joins that one's movement.
+        private void FadeIn(FrameworkElement layer, bool same)
         {
-            var settle = new ScaleTransform(1.03, 1.03);
+            same &= settle != null;
+            if (!same) settle = new ScaleTransform(1.03, 1.03);
             layer.RenderTransformOrigin = new Point(0.5, 0.5);
             layer.RenderTransform = settle;
             layer.Opacity = 0;
             stage.Children.Add(layer);
-            layer.BeginAnimation(OpacityProperty, Ease.Soft(0, 1, FadeMs));
+            layer.BeginAnimation(OpacityProperty, Ease.Soft(0, 1, same ? SharpenMs : FadeMs));
             if (!fading) { fading = true; CompositionTarget.Rendering += Cull; }
+            PlayVideos();
+            if (same) return;
             settle.BeginAnimation(ScaleTransform.ScaleXProperty, Ease.Quiet(1.03, 1, 1800, 0));
             settle.BeginAnimation(ScaleTransform.ScaleYProperty, Ease.Quiet(1.03, 1, 1800, 0));
-            PlayVideos();
         }
 
         /// Fast scrolling starts a new fade before the last one ends. Drop each layer as soon as the ones above it
@@ -301,13 +472,14 @@ namespace QuietMotion
             foreach (var v in stage.Children.OfType<MediaElement>()) { if (play) v.Play(); else v.Pause(); }
         }
 
-        /// Decode the neighbours ahead of time so the next move has its art ready.
+        /// Decode the previews of the neighbours ahead of time so the next move has its art ready.
         public static async void Preload(IEnumerable<Game> games)
         {
             foreach (var g in games)
             {
                 var p = QuietMotionPlugin.Art.Hero(g);
-                if (p != null && !ArtStore.IsVideo(p)) await Images.Load(p, 0);
+                if (ArtStore.IsVideo(p)) p = Stills.Get(p);
+                if (p != null) await Images.LoadScreen(p, true);
             }
         }
 

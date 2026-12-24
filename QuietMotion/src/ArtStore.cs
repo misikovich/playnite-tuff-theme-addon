@@ -605,7 +605,7 @@ namespace QuietMotion
                 {
                     var old = a.Heroes.First(h => h != a.Pick);
                     a.Heroes.Remove(old);
-                    try { File.Delete(old); } catch { }
+                    try { File.Delete(old); if (IsVideo(old)) File.Delete(Stills.FileFor(old)); } catch { }
                 }
         }
 

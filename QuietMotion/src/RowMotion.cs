@@ -141,7 +141,7 @@ namespace QuietMotion
                 CompositionTarget.Rendering += Frame;
             }
             Sync();
-            if (!gliding) PreloadAround();
+            PreloadAround();
         }
 
         private void Snap() { pos = lead = target; Sync(); }
@@ -160,7 +160,6 @@ namespace QuietMotion
                 pos = lead = target;
                 gliding = false;
                 CompositionTarget.Rendering -= Frame;
-                PreloadAround();
             }
             shift.X = Shift();
         }
